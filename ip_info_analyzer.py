@@ -1,6 +1,29 @@
+#!/usr/bin/env python3
+
 import ipaddress
 import requests
+import argparse
+import time
+import os
+from colorama import Fore, Style, init
+from pyfiglet import Figlet
 
+init(autoreset=True)
+
+# ========== BANNER ==========
+def animated_banner(text="JosephDev"):
+    f = Figlet(font="slant")
+    banner = f.renderText(text)
+
+    for line in banner.split("\n"):
+        print(Fore.CYAN + line)
+        time.sleep(0.05)
+
+# ========== CLEAR SCREEN ==========
+def clear():
+    os.system("clear")
+
+# ========== IP CLASS ==========
 def get_ip_class(ip):
     first_octet = int(ip.split(".")[0])
 
@@ -14,9 +37,9 @@ def get_ip_class(ip):
         return "Class D (Multicast)"
     elif 240 <= first_octet <= 255:
         return "Class E (Experimental)"
-    else:
-        return "Unknown"
+    return "Unknown"
 
+# ========== SUBNET ==========
 def get_default_subnet(ip_class):
     return {
         "Class A": ("255.0.0.0", "/8"),
@@ -24,6 +47,7 @@ def get_default_subnet(ip_class):
         "Class C": ("255.255.255.0", "/24"),
     }.get(ip_class, ("N/A", "N/A"))
 
+# ========== BASIC INFO ==========
 def get_ip_info(ip):
     try:
         ip_obj = ipaddress.ip_address(ip)
@@ -31,11 +55,11 @@ def get_ip_info(ip):
         ip_class = get_ip_class(ip)
         subnet, cidr = get_default_subnet(ip_class)
 
-        info = {
+        return {
             "IP Address": ip,
             "Version": ip_obj.version,
             "Class": ip_class,
-            "Default Subnet Mask": subnet,
+            "Subnet Mask": subnet,
             "CIDR": cidr,
             "Private": ip_obj.is_private,
             "Public": not ip_obj.is_private,
@@ -44,15 +68,14 @@ def get_ip_info(ip):
             "Reserved": ip_obj.is_reserved,
         }
 
-        return info
-
     except ValueError:
         return {"Error": "Invalid IP address"}
 
+# ========== GEO INFO ==========
 def get_geo_info(ip):
     try:
-        response = requests.get(f"http://ip-api.com/json/{ip}")
-        data = response.json()
+        res = requests.get(f"http://ip-api.com/json/{ip}", timeout=5)
+        data = res.json()
 
         return {
             "Country": data.get("country"),
@@ -63,20 +86,31 @@ def get_geo_info(ip):
             "ISP": data.get("isp"),
         }
     except:
-        return {"Geo Error": "Could not fetch location"}
+        return {"Error": "Geo lookup failed"}
 
-def analyze_ip(ip):
-    basic_info = get_ip_info(ip)
-    geo_info = get_geo_info(ip)
+# ========== PRINT ==========
+def print_section(title, data, color):
+    print(color + f"\n=== {title} ===")
+    for k, v in data.items():
+        print(Fore.WHITE + f"{k}: " + Fore.YELLOW + str(v))
 
-    print("\n===== IP ANALYSIS =====")
-    for k, v in basic_info.items():
-        print(f"{k}: {v}")
+# ========== MAIN ==========
+def main():
+    parser = argparse.ArgumentParser(description="IP Analyzer Tool")
+    parser.add_argument("ip", nargs="?", help="IP address to analyze")
+    args = parser.parse_args()
 
-    print("\n===== GEO INFO =====")
-    for k, v in geo_info.items():
-        print(f"{k}: {v}")
+    clear()
+    animated_banner()
 
+    ip = args.ip if args.ip else input(Fore.GREEN + "\nEnter IP: ")
+
+    basic = get_ip_info(ip)
+    geo = get_geo_info(ip)
+
+    print_section("IP ANALYSIS", basic, Fore.GREEN)
+    print_section("GEO INFO", geo, Fore.MAGENTA)
+
+# ========== RUN ==========
 if __name__ == "__main__":
-    ip = input("Enter an IP address: ").strip()
-    analyze_ip(ip)
+    main()
